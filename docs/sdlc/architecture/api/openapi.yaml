@@ -2,6 +2,367 @@
 openapi: 3.1.0
 info:
   title: Recipe notes
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate email and password and issue a session token in the body.
+        Wrong credentials return a single non-revealing e
+      description: Authenticate email and password and issue a session token in the
+        body. Wrong credentials return a single non-revealing error.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: 200 { session_token, user } | 401 incorrect credentials
+  /auth/logout:
+    post:
+      summary: Revoke the current session so later recipe access requires login again.
+      description: Revoke the current session so later recipe access requires login
+        again.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: (empty)
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /auth/password-reset/confirm:
+    post:
+      summary: Set a new password using a valid reset token.
+      description: Set a new password using a valid reset token.
+      operationId: post_auth_password_reset_confirm
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ token, new_password }'
+      responses:
+        '200':
+          description: 204 | 400 invalid or expired token
+  /auth/password-reset/request:
+    post:
+      summary: Send a password-reset email if the address exists; always responds
+        the same way to avoid disclosure.
+      description: Send a password-reset email if the address exists; always responds
+        the same way to avoid disclosure.
+      operationId: post_auth_password_reset_request
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email }'
+      responses:
+        '200':
+          description: 202 accepted
+  /auth/signup:
+    post:
+      summary: Create an account with email and password, hash the password, start
+        a session, send a verification email. Rejects alread
+      description: Create an account with email and password, hash the password, start
+        a session, send a verification email. Rejects already-registered email and
+        invalid email/password with a validation message.
+      operationId: post_auth_signup
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: '201 { session_token, user: { id, email } } | 409 email already
+            registered | 422 validation error'
+  /recipes:
+    get:
+      summary: 'List or search the signed-in owner''s recipes. Supports q keyword,
+        tag, category and favourite filters combined; returns '
+      description: List or search the signed-in owner's recipes. Supports q keyword,
+        tag, category and favourite filters combined; returns title and favourite
+        status at minimum. Empty collection yields an empty list for the empty-state
+        message.
+      operationId: get_recipes
+      parameters: []
+      responses:
+        '200':
+          description: 200 [{ id, title, is_favourite, category, tags }]
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create a recipe owned by the signed-in user; title required. Indexes
+        the recipe for search.
+      description: Create a recipe owned by the signed-in user; title required. Indexes
+        the recipe for search.
+      operationId: post_recipes
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ title, ingredients, steps, notes, category, tags[],
+                is_favourite }'
+      responses:
+        '200':
+          description: 201 recipe | 422 title required
+      security:
+      - bearerAuth: []
+  /recipes/{id}:
+    get:
+      summary: Read one recipe the user owns on a single view with title, ingredients,
+        steps, notes, photo, tags/category and favourite
+      description: Read one recipe the user owns on a single view with title, ingredients,
+        steps, notes, photo, tags/category and favourite status. Denies access to
+        another account's recipe.
+      operationId: get_recipes_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 recipe | 404 not found/not owner
+      security:
+      - bearerAuth: []
+    put:
+      summary: Update any field of an owned recipe; title required. Re-indexes for
+        search.
+      description: Update any field of an owned recipe; title required. Re-indexes
+        for search.
+      operationId: put_recipes_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ title, ingredients, steps, notes, category, tags[],
+                is_favourite }'
+      responses:
+        '200':
+          description: 200 recipe | 422 title required | 404
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete an owned recipe after client confirmation; removes it from list
+        and search index.
+      description: Delete an owned recipe after client confirmation; removes it from
+        list and search index.
+      operationId: delete_recipes_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 | 404
+      security:
+      - bearerAuth: []
+  /recipes/{id}/photo:
+    post:
+      summary: Upload one optional photo (multipart) for an owned recipe; validates
+        format and size cap and stores it in object storage
+      description: Upload one optional photo (multipart) for an owned recipe; validates
+        format and size cap and stores it in object storage.
+      operationId: post_recipes_id_photo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: multipart/form-data file
+      responses:
+        '200':
+          description: 200 { photo_url } | 400 unsupported format or too large | 404
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Remove the photo from an owned recipe, leaving it valid without one.
+      description: Remove the photo from an owned recipe, leaving it valid without
+        one.
+      operationId: delete_recipes_id_photo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 | 404
+      security:
+      - bearerAuth: []
+  /tags:
+    get:
+      summary: List the signed-in owner's tags and categories for filter controls.
+      description: List the signed-in owner's tags and categories for filter controls.
+      operationId: get_tags
+      parameters: []
+      responses:
+        '200':
+          description: 200 [{ id, name }]
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    users:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        password_hash:
+          type: string
+        email_verified:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - password_hash
+      - email_verified
+      - created_at
+    sessions:
+      type: object
+      properties:
+        token:
+          type: string
+        user_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+      required:
+      - token
+      - user_id
+      - created_at
+      - expires_at
+    password_resets:
+      type: object
+      properties:
+        token:
+          type: string
+        user_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+        used_at:
+          type: string
+          format: date-time
+      required:
+      - token
+      - user_id
+      - expires_at
+    recipes:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        ingredients:
+          type: string
+        steps:
+          type: string
+        notes:
+          type: string
+        category:
+          type: string
+        is_favourite:
+          type: boolean
+        photo_key:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - title
+      - is_favourite
+      - created_at
+      - updated_at
+    tags:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - user_id
+      - name
+    recipe_tags:
+      type: object
+      properties:
+        recipe_id:
+          type: string
+          format: uuid
+        tag_id:
+          type: string
+          format: uuid
+      required:
+      - recipe_id
+      - tag_id

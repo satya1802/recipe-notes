@@ -7,7 +7,21 @@ _No routes found._
 <!-- sdlc:auto:end endpoints -->
 
 <!-- sdlc:auto:start drift -->
-_Code matches the designed API._
+**Designed but missing:**
+
+- DELETE /recipes/{id}
+- DELETE /recipes/{id}/photo
+- GET /recipes
+- GET /recipes/{id}
+- GET /tags
+- POST /auth/login
+- POST /auth/logout
+- POST /auth/password-reset/confirm
+- POST /auth/password-reset/request
+- POST /auth/signup
+- POST /recipes
+- POST /recipes/{id}/photo
+- PUT /recipes/{id}
 <!-- sdlc:auto:end drift -->
 
 <!-- sdlc:auto:start source -->
